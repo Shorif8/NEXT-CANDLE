@@ -1,0 +1,367 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#070a1a">
+<title>Next Candle Scanner</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Orbitron:wght@600;800&family=Sora:wght@400;500;600&display=swap" rel="stylesheet">
+<style>
+:root{
+  --bg:#070a1a; --card:rgba(255,255,255,.06); --line:rgba(255,255,255,.12);
+  --text:#eef0ff; --mute:#9aa3c7;
+  --cyan:#22e5ff; --violet:#8b5cf6; --pink:#ff3d9a;
+  --buy:#2dffa8; --sell:#ff4d6d; --amber:#ffc857;
+  --disp:'Orbitron',system-ui,sans-serif; --body:'Sora',system-ui,sans-serif;
+}
+*{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+html,body{margin:0;min-height:100%;background:var(--bg);color:var(--text);font-family:var(--body)}
+body{padding:max(14px,env(safe-area-inset-top)) 14px max(24px,env(safe-area-inset-bottom));overflow-x:hidden}
+.orbs{position:fixed;inset:0;z-index:-1;overflow:hidden}
+.orbs i{position:absolute;border-radius:50%;filter:blur(70px);opacity:.45;animation:drift 18s ease-in-out infinite alternate}
+.orbs i:nth-child(1){width:340px;height:340px;background:var(--violet);top:-80px;left:-100px}
+.orbs i:nth-child(2){width:300px;height:300px;background:var(--cyan);bottom:-60px;right:-90px;animation-delay:-6s;opacity:.3}
+.orbs i:nth-child(3){width:240px;height:240px;background:var(--pink);top:45%;left:55%;animation-delay:-11s;opacity:.25}
+@keyframes drift{to{transform:translate(60px,-50px) scale(1.2)}}
+
+.wrap{max-width:520px;margin:0 auto;display:grid;gap:14px}
+@media(min-width:960px){.wrap{max-width:980px;grid-template-columns:1fr 1fr;align-items:start}.wrap>.full{grid-column:1/-1}}
+
+header{display:flex;justify-content:space-between;align-items:center}
+h1{font-family:var(--disp);font-size:17px;margin:0;letter-spacing:.04em;background:linear-gradient(90deg,var(--cyan),var(--violet),var(--pink));-webkit-background-clip:text;background-clip:text;color:transparent}
+.live{display:flex;align-items:center;gap:8px;font-size:12px;color:var(--mute)}
+.dot{width:9px;height:9px;border-radius:50%;background:#555}
+.live.on .dot{background:var(--buy);box-shadow:0 0 10px var(--buy);animation:blink 1.2s infinite}
+@keyframes blink{50%{opacity:.35}}
+
+.card{background:var(--card);border:1px solid var(--line);border-radius:20px;padding:16px;backdrop-filter:blur(14px);-webkit-backdrop-filter:blur(14px)}
+
+/* hero */
+.hero{display:grid;place-items:center;padding:22px 16px}
+.orb{--c1:var(--cyan);--c2:var(--violet);position:relative;width:210px;height:210px;border-radius:50%;display:grid;place-items:center;text-align:center}
+.orb::before{content:'';position:absolute;inset:0;border-radius:50%;background:conic-gradient(var(--c1),transparent 35%,var(--c2),transparent 75%,var(--c1));animation:spin 5s linear infinite}
+.orb::after{content:'';position:absolute;inset:7px;border-radius:50%;background:#0a0f26}
+.orb>*{position:relative;z-index:1}
+@keyframes spin{to{transform:rotate(360deg)}}
+.orb.buy{--c1:var(--buy);--c2:var(--cyan);animation:glowb 1.6s ease-in-out infinite}
+.orb.sell{--c1:var(--sell);--c2:var(--pink);animation:glows 1.6s ease-in-out infinite}
+@keyframes glowb{50%{box-shadow:0 0 60px rgba(45,255,168,.5)}}
+@keyframes glows{50%{box-shadow:0 0 60px rgba(255,77,109,.5)}}
+.word{font-family:var(--disp);font-weight:800;font-size:40px;letter-spacing:.04em}
+.orb.buy .word{color:var(--buy);text-shadow:0 0 20px rgba(45,255,168,.6)}
+.orb.sell .word{color:var(--sell);text-shadow:0 0 20px rgba(255,77,109,.6)}
+.orb.wait .word{font-size:34px;color:var(--text)}
+.sub{font-size:12px;color:var(--mute);margin-top:6px;max-width:150px;line-height:1.35}
+
+/* pending */
+.pend{display:none;margin-top:16px;width:100%}
+.pend.show{display:block;animation:pop .35s ease}
+@keyframes pop{from{transform:scale(.96);opacity:0}}
+.ptitle{font-weight:600;font-size:15px;text-align:center}
+.pbar{height:6px;border-radius:3px;background:rgba(255,255,255,.1);margin:10px 0;overflow:hidden}
+.pbar i{display:block;height:100%;width:0;background:linear-gradient(90deg,var(--cyan),var(--violet),var(--pink));transition:width .25s linear}
+.btns{display:none;grid-template-columns:1fr 1fr;gap:10px;margin-top:8px}
+.btns.show{display:grid}
+.btn{font:inherit;font-weight:600;border:0;border-radius:14px;padding:14px;cursor:pointer;color:#04140d;transition:transform .15s}
+.btn:active{transform:scale(.96)}
+.btn.w{background:linear-gradient(135deg,var(--buy),var(--cyan))}
+.btn.l{background:linear-gradient(135deg,var(--sell),var(--pink));color:#1c040c}
+.skip{display:none;margin:10px auto 0;background:none;border:0;color:var(--mute);font:inherit;font-size:13px;cursor:pointer;text-decoration:underline}
+.pend.show .skip{display:block}
+
+/* stats */
+.stats{display:grid;grid-template-columns:repeat(3,1fr);gap:10px}
+.tile{text-align:center;padding:14px 6px;border-radius:16px;background:rgba(255,255,255,.05);border:1px solid var(--line)}
+.tile b{display:block;font-family:var(--disp);font-size:26px}
+.tile span{font-size:12px;color:var(--mute)}
+.tile.w b{color:var(--buy)} .tile.l b{color:var(--sell)} .tile.r b{color:var(--cyan)}
+.tile.bump{animation:bump .5s}
+@keyframes bump{40%{transform:scale(1.08)}}
+.hist{display:flex;gap:6px;justify-content:center;margin-top:12px;min-height:12px}
+.hist i{width:12px;height:12px;border-radius:50%;animation:pop .3s}
+.hist i.w{background:var(--buy);box-shadow:0 0 8px var(--buy)} .hist i.l{background:var(--sell);box-shadow:0 0 8px var(--sell)}
+.reset{display:block;margin:10px auto 0;background:none;border:0;color:var(--mute);font:inherit;font-size:12px;cursor:pointer}
+
+/* controls */
+.actions{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+.go,.pick{font:inherit;font-weight:600;border:0;border-radius:14px;padding:15px 10px;cursor:pointer;transition:transform .15s}
+.go{background:linear-gradient(135deg,var(--cyan),var(--violet));color:#050818}
+.go.stop{background:linear-gradient(135deg,var(--sell),var(--pink));color:#1c040c}
+.pick{background:rgba(255,255,255,.08);color:var(--text);border:1px solid var(--line)}
+.go:active,.pick:active{transform:scale(.97)}
+details{margin-top:12px}
+summary{cursor:pointer;color:var(--mute);font-size:13px;list-style:none}
+summary::-webkit-details-marker{display:none}
+.set{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-top:10px}
+.set label{display:flex;flex-direction:column;gap:4px;font-size:12px;color:var(--mute)}
+.set label.wide{grid-column:1/-1}
+.set input,.set select{background:rgba(0,0,0,.35);color:var(--text);border:1px solid var(--line);border-radius:10px;padding:10px;font:inherit;font-size:14px;min-width:0}
+button:focus-visible,input:focus-visible,select:focus-visible,summary:focus-visible{outline:2px solid var(--amber);outline-offset:2px}
+.status{font-size:12px;color:var(--mute);margin-top:10px;text-align:center;min-height:16px}
+.status.err{color:var(--sell)}
+
+/* tabs + list */
+.tabs{display:grid;grid-template-columns:1fr 1fr;background:rgba(0,0,0,.3);border-radius:12px;padding:4px;margin-bottom:12px}
+.tabs button{font:inherit;font-size:13px;font-weight:600;border:0;border-radius:9px;padding:9px;cursor:pointer;background:none;color:var(--mute)}
+.tabs button.on{background:linear-gradient(135deg,rgba(34,229,255,.25),rgba(139,92,246,.35));color:var(--text)}
+.list{max-height:46vh;overflow:auto;display:grid;gap:8px}
+.empty{color:var(--mute);font-size:13px;text-align:center;padding:18px 0}
+.row{padding:11px 12px;border-radius:14px;background:rgba(255,255,255,.05);border:1px solid var(--line);animation:slide .35s ease}
+@keyframes slide{from{transform:translateY(-10px);opacity:0}}
+.rtop{display:flex;justify-content:space-between;align-items:baseline}
+.rtop .t{font-size:11px;color:var(--mute);font-variant-numeric:tabular-nums}
+.rtop b{font-family:var(--disp);font-size:15px}
+.rtop b.buy{color:var(--buy)} .rtop b.sell{color:var(--sell)}
+.meter{height:7px;border-radius:4px;background:var(--sell);margin:8px 0;overflow:hidden}
+.meter i{display:block;height:100%;background:var(--buy);transition:width .5s}
+.chips{display:flex;flex-wrap:wrap;gap:6px}
+.chip{font-size:11px;padding:3px 8px;border-radius:20px;border:1px solid var(--line);color:var(--mute)}
+.chip.up{color:var(--buy);border-color:rgba(45,255,168,.4)} .chip.dn{color:var(--sell);border-color:rgba(255,77,109,.4)}
+.note{font-size:12px;color:var(--mute);margin-top:6px}
+.view{display:none}
+.view.on{display:block}
+video{width:100%;border-radius:12px;background:#000;max-height:50vh}
+.hidev{position:absolute;left:-9999px;width:320px}
+footer{text-align:center;font-size:11px;color:var(--mute)}
+@media (prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}}
+</style>
+</head>
+<body>
+<div class="orbs"><i></i><i></i><i></i></div>
+<div class="wrap">
+
+<header class="full">
+  <h1>NEXT CANDLE</h1>
+  <div class="live" id="live"><span class="dot"></span><span id="liveTxt">Idle</span></div>
+</header>
+
+<div>
+  <section class="card hero" aria-live="polite">
+    <div class="orb wait" id="orb">
+      <div><div class="word" id="word">WAIT</div><div class="sub" id="sub">Ready</div></div>
+    </div>
+    <div class="pend" id="pend">
+      <div class="ptitle" id="ptitle"></div>
+      <div class="pbar"><i id="pbar"></i></div>
+      <div class="btns" id="btns">
+        <button class="btn w" id="bw">Win</button>
+        <button class="btn l" id="bl">Loss</button>
+      </div>
+      <button class="skip" id="bs">Skip, I did not trade</button>
+    </div>
+  </section>
+
+  <section class="card" style="margin-top:14px">
+    <div class="stats">
+      <div class="tile w" id="tw"><b id="nw">0</b><span>Wins</span></div>
+      <div class="tile l" id="tl"><b id="nl">0</b><span>Losses</span></div>
+      <div class="tile r" id="tr"><b id="nr">–</b><span>Win rate</span></div>
+    </div>
+    <div class="hist" id="hist"></div>
+    <button class="reset" id="reset">Reset stats</button>
+  </section>
+</div>
+
+<div>
+  <section class="card">
+    <div class="actions">
+      <button class="go" id="go">Start scanning</button>
+      <button class="pick" id="pick">Scan screenshot</button>
+    </div>
+    <input type="file" id="file" accept="image/*" hidden>
+    <div class="status" id="status">Start scanning and choose your Quotex tab, or scan a screenshot.</div>
+    <details>
+      <summary>Settings</summary>
+      <div class="set">
+        <label class="wide">Gemini API key<input id="key" type="password" placeholder="paste key" autocomplete="off"></label>
+        <label>Scan every<select id="every"><option value="5">5 sec</option><option value="10" selected>10 sec</option></select></label>
+        <label>Final signal at %<input id="thr" type="number" min="55" max="95" value="65"></label>
+        <label class="wide">Model<input id="model" type="text" value="gemini-2.5-flash"></label>
+      </div>
+    </details>
+  </section>
+
+  <section class="card" style="margin-top:14px">
+    <div class="tabs"><button class="on" id="t1">Signals</button><button id="t2">Chart</button></div>
+    <div class="view on" id="v1"><div class="list" id="list"><div class="empty" id="empty">No signals yet</div></div></div>
+    <div class="view on hidev" id="v2"><video id="vid" muted playsinline></video></div>
+  </section>
+</div>
+
+<footer class="full">AI reading of the chart. Test on demo first.</footer>
+</div>
+<canvas id="cv" hidden></canvas>
+
+<script>
+const $=id=>document.getElementById(id);
+const store={get(k){try{return localStorage.getItem(k)}catch(e){return null}},set(k,v){try{localStorage.setItem(k,v)}catch(e){}}};
+$('key').value=store.get('cs_key')||''; $('model').value=store.get('cs_model')||$('model').value; $('thr').value=store.get('cs_thr')||$('thr').value;
+
+let stream=null,timer=null,busy=false,readings=[],cutoff=0,pending=null,lastRate=null;
+let results=[]; try{results=JSON.parse(store.get('cs_results')||'[]')}catch(e){}
+const WINDOW_N=6, WINDOW_MS=75000, MIN_N=4;
+
+/* ---------- the engine ---------- */
+const PROMPT=`You read a screenshot of a 1-minute candlestick chart. Ignore buttons, menus and banners; look only at the candles and price levels.
+Focus on the right-most 10 to 15 candles. The very last candle may still be forming, so give it less weight than closed candles.
+Score each factor from -2 (strongly points DOWN for the next candle) to +2 (strongly points UP). Use 0 when unclear.
+- structure: sequence of highs and lows, break or rejection of a recent support or resistance level, room to move before the next level.
+- momentum: run of same-colour candles, bodies growing or shrinking, speed of the move. A very stretched move straight into a level can signal a reversal.
+- body: size and colour of the latest closed candles compared with earlier ones. Big full bodies with small wicks mean strength in that direction.
+- wick: long wicks show rejection. Long upper wick points down, long lower wick points up.
+If no candlestick chart is visible, set readable to false.
+Reply ONLY with JSON: {"readable":true,"structure":0,"momentum":0,"body":0,"wick":0,"note":"max 12 words"}`;
+
+const clamp=(v,a,b)=>Math.max(a,Math.min(b,v));
+const n2=v=>clamp(Number(v)||0,-2,2);
+function engine(j){
+  const f={s:n2(j.structure),m:n2(j.momentum),b:n2(j.body),w:n2(j.wick)};
+  const total=0.3*f.s+0.3*f.m+0.2*f.b+0.2*f.w;      // -2 .. +2
+  const buy=Math.round(clamp(50+total*25,3,97));
+  return {buy,sell:100-buy,f};
+}
+
+/* ---------- helpers ---------- */
+const sgt=d=>d.toLocaleTimeString('en-GB',{timeZone:'Asia/Singapore',hour12:false});
+function setStatus(m,bad){const s=$('status');s.textContent=m;s.className='status'+(bad?' err':'')}
+function beep(){try{const a=new(window.AudioContext||window.webkitAudioContext)(),o=a.createOscillator(),g=a.createGain();o.connect(g);g.connect(a.destination);o.frequency.value=880;g.gain.value=.15;o.start();o.stop(a.currentTime+.25)}catch(e){}}
+function tween(el,to,suffix=''){const from=parseFloat(el.dataset.v)||0;el.dataset.v=to;const t0=performance.now();(function f(t){const p=clamp((t-t0)/400,0,1);el.textContent=Math.round(from+(to-from)*p)+suffix;if(p<1)requestAnimationFrame(f)})(t0)}
+
+/* ---------- capture ---------- */
+async function start(){
+  if(!$('key').value.trim()){setStatus('Open Settings and paste your Gemini key first.',true);return}
+  saveSettings();
+  if(!navigator.mediaDevices||!navigator.mediaDevices.getDisplayMedia){setStatus('Phones cannot capture the screen. Use Scan screenshot instead.',true);return}
+  try{stream=await navigator.mediaDevices.getDisplayMedia({video:true,audio:false})}
+  catch(e){setStatus('Capture cancelled. Press Start scanning and pick your chart tab.',true);return}
+  $('vid').srcObject=stream; await $('vid').play();
+  stream.getVideoTracks()[0].addEventListener('ended',stop);
+  $('go').textContent='Stop'; $('go').classList.add('stop');
+  $('live').classList.add('on'); $('liveTxt').textContent='Scanning';
+  setStatus('Scanning…');
+  scanLive(); timer=setInterval(scanLive,+$('every').value*1000);
+}
+function stop(){
+  clearInterval(timer);timer=null;
+  if(stream){stream.getTracks().forEach(t=>t.stop());stream=null}
+  $('vid').srcObject=null;$('go').textContent='Start scanning';$('go').classList.remove('stop');
+  $('live').classList.remove('on');$('liveTxt').textContent='Idle';setStatus('Stopped.');renderHero();
+}
+function drawTo(src,w,h){const c=$('cv'),W=Math.min(960,w),H=Math.round(h*W/w);c.width=W;c.height=H;c.getContext('2d').drawImage(src,0,0,W,H);return c.toDataURL('image/jpeg',.72).split(',')[1]}
+function scanLive(){const v=$('vid');if(!v.videoWidth)return;analyse(drawTo(v,v.videoWidth,v.videoHeight),false)}
+
+$('pick').onclick=()=>{if(!$('key').value.trim()){setStatus('Open Settings and paste your Gemini key first.',true);return}saveSettings();$('file').click()};
+$('file').onchange=async e=>{
+  const f=e.target.files[0];e.target.value='';if(!f)return;
+  try{const bmp=await createImageBitmap(f);analyse(drawTo(bmp,bmp.width,bmp.height),true)}
+  catch(err){setStatus('Could not read that picture.',true)}
+};
+function saveSettings(){store.set('cs_key',$('key').value.trim());store.set('cs_model',$('model').value.trim());store.set('cs_thr',$('thr').value)}
+
+/* ---------- analyse ---------- */
+async function analyse(b64,oneShot){
+  if(busy)return;busy=true;
+  if(oneShot)setStatus('Reading screenshot…');
+  try{
+    const url=`https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent($('model').value.trim())}:generateContent?key=${encodeURIComponent($('key').value.trim())}`;
+    const res=await fetch(url,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({
+      contents:[{parts:[{text:PROMPT},{inline_data:{mime_type:'image/jpeg',data:b64}}]}],
+      generationConfig:{responseMimeType:'application/json',temperature:.2}})});
+    const data=await res.json();
+    if(!res.ok)throw new Error(data.error?.message||'HTTP '+res.status);
+    const txt=(data.candidates?.[0]?.content?.parts||[]).map(p=>p.text||'').join('');
+    const j=JSON.parse(txt.replace(/```json|```/g,'').trim());
+    if(j.readable===false){setStatus('No candle chart found in the picture.',true);return}
+    const r={t:new Date(),...engine(j),note:String(j.note||'').slice(0,90)};
+    readings.push(r);addRow(r);
+    setStatus('Last scan '+sgt(new Date()));
+    if(!pending){
+      const thr=+$('thr').value||65;
+      let d=oneShot?(r.buy>=thr?{side:'BUY'}:r.sell>=thr?{side:'SELL'}:{side:'WAIT'}):decide();
+      if(d.side!=='WAIT')fire(d.side);
+    }
+    renderHero();
+  }catch(e){setStatus('Scan failed: '+e.message,true)}
+  finally{busy=false}
+}
+
+function decide(){
+  if(pending)return{side:pending.side,sub:'Locked in'};
+  const now=Date.now();
+  const w=readings.filter(r=>r.t.getTime()>=cutoff&&now-r.t.getTime()<=WINDOW_MS).slice(-WINDOW_N);
+  if(w.length<MIN_N)return{side:'WAIT',sub:stream?`Collecting ${w.length}/${MIN_N}`:'Ready'};
+  const avg=w.reduce((a,r)=>a+r.buy,0)/w.length,thr=+$('thr').value||65,need=Math.ceil(w.length*2/3);
+  const up=w.filter(r=>r.buy>50).length,dn=w.filter(r=>r.sell>50).length;
+  if(avg>=thr&&up>=need)return{side:'BUY',sub:`${Math.round(avg)}% · ${up} of ${w.length} agree`};
+  if(100-avg>=thr&&dn>=need)return{side:'SELL',sub:`${Math.round(100-avg)}% · ${dn} of ${w.length} agree`};
+  return{side:'WAIT',sub:`Not strong yet · ${Math.round(avg)}% buy`};
+}
+
+/* ---------- signal -> result ---------- */
+function fire(side){
+  const now=Date.now(),enter=Math.ceil(now/60000)*60000;
+  pending={side,t:now,enter,end:enter+60000};
+  beep();try{navigator.vibrate&&navigator.vibrate([200,80,200])}catch(e){}
+  $('pend').classList.add('show');
+}
+function tick(){
+  if(!pending)return;
+  const now=Date.now(),p=pending;
+  let title;
+  if(now<p.enter)title=`${p.side} · enter on next candle in ${Math.ceil((p.enter-now)/1000)}s`;
+  else if(now<p.end)title=`${p.side} · candle running · ${Math.ceil((p.end-now)/1000)}s`;
+  else title=`${p.side} · how did it end?`;
+  $('ptitle').textContent=title;
+  $('pbar').style.width=clamp((now-p.t)/(p.end-p.t)*100,0,100)+'%';
+  $('btns').classList.toggle('show',now>=p.end);
+}
+function resolve(r){
+  if(r){results.push({side:pending.side,r,t:Date.now()});results=results.slice(-500);store.set('cs_results',JSON.stringify(results));renderStats(r==='w'?'tw':'tl')}
+  pending=null;cutoff=Date.now();$('pend').classList.remove('show');renderHero();
+}
+$('bw').onclick=()=>resolve('w');$('bl').onclick=()=>resolve('l');$('bs').onclick=()=>resolve(null);
+setInterval(tick,250);
+
+/* ---------- render ---------- */
+function renderHero(){
+  const d=decide(),orb=$('orb');
+  orb.className='orb '+d.side.toLowerCase();
+  $('word').textContent=d.side;$('sub').textContent=d.sub;
+}
+function chip(l,v){const c=v>.4?'up':v<-.4?'dn':'',a=v>.4?'▲':v<-.4?'▼':'•';return`<span class="chip ${c}">${l} ${a}</span>`}
+function addRow(r){
+  const e=$('empty');if(e)e.remove();
+  const d=document.createElement('div');d.className='row';
+  const buy=r.buy>=r.sell;
+  d.innerHTML=`<div class="rtop"><span class="t">${sgt(r.t)}</span><b class="${buy?'buy':'sell'}">${buy?'BUY '+r.buy:'SELL '+r.sell}%</b></div>
+  <div class="meter"><i style="width:${r.buy}%"></i></div>
+  <div class="chips">${chip('Structure',r.f.s)}${chip('Momentum',r.f.m)}${chip('Body',r.f.b)}${chip('Wick',r.f.w)}</div>${r.note?'<div class="note"></div>':''}`;
+  if(r.note)d.querySelector('.note').textContent=r.note;
+  const l=$('list');l.prepend(d);while(l.children.length>40)l.lastChild.remove();
+}
+function renderStats(bumpId){
+  const w=results.filter(x=>x.r==='w').length,l=results.filter(x=>x.r==='l').length;
+  tween($('nw'),w);tween($('nl'),l);
+  const rate=w+l?Math.round(w/(w+l)*100):null;
+  if(rate===null){$('nr').textContent='–';$('nr').dataset.v=0}else tween($('nr'),rate,'%');
+  $('hist').innerHTML=results.slice(-10).map(x=>`<i class="${x.r}"></i>`).join('');
+  if(bumpId){const t=$(bumpId);t.classList.remove('bump');void t.offsetWidth;t.classList.add('bump')}
+}
+let rt=null;
+$('reset').onclick=()=>{
+  if(rt){clearTimeout(rt);rt=null;results=[];store.set('cs_results','[]');renderStats();$('reset').textContent='Reset stats';return}
+  $('reset').textContent='Tap again to reset';rt=setTimeout(()=>{rt=null;$('reset').textContent='Reset stats'},3000);
+};
+
+/* tabs */
+$('t1').onclick=()=>{$('t1').classList.add('on');$('t2').classList.remove('on');$('v1').classList.add('on');$('v2').classList.add('hidev')};
+$('t2').onclick=()=>{$('t2').classList.add('on');$('t1').classList.remove('on');$('v2').classList.remove('hidev');$('v1').classList.remove('on')};
+$('v1').classList.add('on');
+
+$('go').onclick=()=>stream?stop():start();
+setInterval(()=>{if(!pending)renderHero()},3000);
+renderStats();renderHero();
+</script>
+</body>
+</html>
